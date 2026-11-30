@@ -1,5 +1,4 @@
 # -*- coding: utf-8 -*-
-import difflib
 import hmac
 import os
 import re
@@ -8,23 +7,25 @@ import unicodedata
 from datetime import datetime
 from pathlib import Path
 from zoneinfo import ZoneInfo
-from folium.plugins import HeatMap
+
 import folium
 import pandas as pd
 import plotly.express as px
 import plotly.graph_objects as go
 import requests
 import streamlit as st
+from folium.plugins import HeatMap
 from streamlit_folium import st_folium
 
+# set_page_config precisa ser o primeiro comando Streamlit
 st.set_page_config(page_title="Bromélias & Culicídeos", page_icon="🌿", layout="wide")
 
 FUSO = ZoneInfo("America/Sao_Paulo")
 AGORA = datetime.now(FUSO)
 HOJE = pd.Timestamp(AGORA.date())
-URL_FORMULARIO_LAB = "https://ee.kobotoolbox.org/AtOwQDsP"
-RISCO_MEDIO, RISCO_ALTO, PRAZO_VISITA_DIAS = 15, 40, 35
-INTERVALO_REFRESH = 300
+RISCO_MEDIO, RISCO_ALTO = 15, 40
+INTERVALO_REFRESH = 300  # segundos
+URL_FORMULARIO_LAB = "https://ee.kobotoolbox.org/AtOwQDsP" # Link para o formulário de lab
 
 CRITERIOS = {
     "Aedes aegypti": lambda s: "aegypti" in s,
@@ -88,14 +89,6 @@ def pct(num, den): return (num / den.where(den > 0) * 100).round(1)
 def parse_geo(geo):
     try: return float(str(geo).split()[0]), float(str(geo).split()[1])
     except: return None, None
-
-def locais_positivos_por_criterio(df_lab, df_amostras):
-    out = {}
-    for nome, fn in CRITERIOS.items():
-        if df_lab.empty: out[nome] = 0; continue
-        mask = df_lab["especie"].apply(fn).astype(bool)
-        out[nome] = int(df_amostras.loc[df_amostras["codigo_amostra"].isin(df_lab.loc[mask, "codigo_amostra"].unique()), "id_local"].nunique())
-    return out
 
 # --- KOBO E CLIMA ---
 def baixar_formulario(uid, token, base_url):
@@ -307,7 +300,7 @@ df_f["positivo"] = df_f["positivas"] > 0
 df_f["resolvido"] = df_f["positivo"] | (df_f["pendentes"] == 0)
 df_f["status"] = "Sem análise"; df_f.loc[df_f["resolvido"], "status"] = "Negativo"; df_f.loc[df_f["positivo"], "status"] = "Positivo"
 
-# --- NOVO: Botão de Exportação na Barra Lateral ---
+# --- NOVO: Botão de Exportação na Barra Lateral (Recuperado) ---
 st.sidebar.markdown("---")
 st.sidebar.header("📥 Exportar para QGIS")
 
@@ -394,7 +387,7 @@ w2.metric("Temp. Mínima (média)", f"{df_v['temp_min'].mean():.1f} °C" if df_v
 w3.metric("Chuva nos dias de visita", f"{dias['chuva_mm'].sum():.1f} mm" if dias["chuva_mm"].notna().any() else "—")
 st.markdown("---")
 
-# --- AMOSTRAS PENDENTES ---
+# --- AMOSTRAS PENDENTES (Corrigido com Link) ---
 st.markdown("### ⏳ Amostras Pendentes")
 if not df_am.empty:
     df_p = df_am[df_am["pendente"]].copy()
@@ -402,4 +395,24 @@ if not df_am.empty:
         df_p["Dias"] = (HOJE - df_p["data_visita"]).dt.days
         df_p["Ação"] = df_p["codigo_amostra"].apply(lambda cod: f"{URL_FORMULARIO_LAB}?d[grp_amostra/codigo_amostra]={cod}")
         df_p["data_visita"] = pd.to_datetime(df_p["data_visita"]).dt.strftime("%d/%m/%Y")
-        df_ex
+        
+        st.dataframe(
+            df_p[["codigo_amostra", "id_local", "data_visita", "Dias", "Ação"]].rename(
+                columns={"codigo_amostra": "Código", "id_local": "Local", "data_visita": "Data"}),
+            column_config={
+                "Ação": st.column_config.LinkColumn("Preencher Lab", display_text="Abrir")
+            },
+            hide_index=True,
+            use_container_width=True
+        )
+    else:
+        st.success("🎉 Todas analisadas!")
+else:
+    st.info("Sem amostras.")
+st.markdown("---")
+
+st.markdown("### 🗺️ Mapas de Risco")
+df_m = df_f.dropna(subset=["lat", "lon"])
+if not df_m.empty:
+    clat, clon = df_m["lat"].mean(), df_m["lon"].mean()
+else:
