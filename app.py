@@ -546,15 +546,25 @@ w2.metric("Temp. Mínima (média)", f"{df_v['temp_min'].mean():.1f} °C" if df_v
 w3.metric("Chuva nos dias de visita", f"{dias['chuva_mm'].sum():.1f} mm" if dias["chuva_mm"].notna().any() else "—")
 st.markdown("---")
 
+# --- AMOSTRAS PENDENTES COM LINK PARA O LABORATÓRIO ---
+URL_FORMULARIO_LAB = "https://ee.kobotoolbox.org/AtOwQDsP"
+
 st.markdown("### ⏳ Amostras Pendentes")
 if not df_am.empty:
     df_p = df_am[df_am["pendente"]].copy()
     if not df_p.empty:
         df_p["Dias"] = (HOJE - df_p["data_visita"]).dt.days
+        df_p["Ação"] = df_p["codigo_amostra"].apply(lambda cod: f"{URL_FORMULARIO_LAB}?d[grp_amostra/codigo_amostra]={cod}")
+        df_p["data_visita"] = pd.to_datetime(df_p["data_visita"]).dt.strftime("%d/%m/%Y")
+        
         st.dataframe(
-            df_p[["codigo_amostra", "id_local", "data_visita", "Dias"]].rename(
+            df_p[["codigo_amostra", "id_local", "data_visita", "Dias", "Ação"]].rename(
                 columns={"codigo_amostra": "Código", "id_local": "Local", "data_visita": "Data"}),
+            column_config={
+                "Ação": st.column_config.LinkColumn("Preencher Lab", display_text="Abrir")
+            },
             hide_index=True,
+            use_container_width=True
         )
     else:
         st.success("🎉 Todas analisadas!")
