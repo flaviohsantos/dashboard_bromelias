@@ -407,6 +407,27 @@ if df_l.empty:
     st.warning("Sem dados no período.")
     st.stop()
 
+# --- NOVO: Botão de Exportação na Barra Lateral ---
+st.sidebar.markdown("---")
+st.sidebar.header("📥 Exportar para QGIS")
+
+df_qgis = df_f[["id_local", "bairro", "lat", "lon", "status", "n_exam", "positivas"]].copy()
+df_qgis = df_qgis.rename(columns={
+    "id_local": "Local", "bairro": "Bairro", "lat": "Latitude", "lon": "Longitude", 
+    "status": "Status_Lab", "n_exam": "Bromelias_Examinadas", "positivas": "Amostras_Positivas"
+})
+df_qgis = df_qgis.dropna(subset=["Latitude", "Longitude"])
+csv = df_qgis.to_csv(index=False, sep=";", decimal=",").encode('utf-8-sig')
+
+st.sidebar.download_button(
+    label="Baixar CSV Consolidado",
+    data=csv,
+    file_name="dados_qgis_consolidados.csv",
+    mime="text/csv",
+    help="Arquivo com coordenadas e status (Positivo/Negativo) para atualizar seus mapas no QGIS."
+)
+st.sidebar.caption("O arquivo respeita os filtros de data e critério selecionados acima.")
+
 df_lab = df_lab[df_lab["codigo_amostra"].isin(df_am["codigo_amostra"])].copy()
 
 if not df_lab.empty:
