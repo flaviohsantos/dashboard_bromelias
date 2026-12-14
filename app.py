@@ -691,3 +691,34 @@ if not df_sz.empty:
     st.plotly_chart(fig)
 else:
     st.info("Sem amostras analisadas no período.")
+    # --- GRÁFICOS FINAIS: ECOLOGIA E ESPÉCIES ---
+st.markdown("---")
+col_eco, col_tab = st.columns(2)
+
+with col_eco:
+    st.markdown(f"### 🔬 pH: {crit_nome} × Outros Imaturos")
+    st.caption("A água só é medida em bromélias com imaturos; a comparação é entre espécies.")
+    df_ph = df_am[df_am["analisada"]].dropna(subset=["ph"]).copy()
+    
+    if not df_ph.empty:
+        df_ph["Resultado"] = df_ph["positiva"].map({True: "Espécie-alvo", False: "Outros imaturos"})
+        fig_ph = px.box(
+            df_ph, x="Resultado", y="ph", points="all", color="Resultado",
+            color_discrete_map={"Espécie-alvo": "#E63946", "Outros imaturos": "#2E86AB"}
+        )
+        fig_ph.update_layout(height=350, margin=dict(l=10, r=10, t=30, b=10))
+        st.plotly_chart(fig_ph, use_container_width=True)
+    else:
+        st.info("Sem amostras analisadas com pH registrado.")
+
+with col_tab:
+    st.markdown("### 🦟 Totais por Espécie")
+    if not df_lab.empty:
+        df_esp = df_lab.groupby("especie").agg(Total=("qtd_especimes", "sum")).reset_index()
+        df_esp["especie"] = df_esp["especie"].str.replace("_", " ").str.capitalize()
+        df_esp["%"] = (df_esp["Total"] / df_esp["Total"].sum() * 100).round(1).astype(str) + "%"
+        
+        df_esp = df_esp.rename(columns={"especie": "Espécie", "Total": "Espécimes"})
+        st.dataframe(df_esp, hide_index=True, use_container_width=True)
+    else:
+        st.info("Sem resultados de laboratório no período.")
