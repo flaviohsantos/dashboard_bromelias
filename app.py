@@ -156,34 +156,6 @@ def obter_clima(lat, lon, dia):
         return row["temp_max"], row["temp_min"], row["chuva_mm"]
     return None, None, None
 
-# ----------------------------------------------------------------------------
-# Clima (Open-Meteo) — falhas lançam exceção para não ficarem em cache
-# ----------------------------------------------------------------------------
-@st.cache_data(ttl=86400, show_spinner=False)
-def _clima_api(lat, lon, dia):
-    r = requests.get(
-        "https://archive-api.open-meteo.com/v1/archive",
-        params={
-            "latitude": lat,
-            "longitude": lon,
-            "start_date": dia,
-            "end_date": dia,
-            "daily": "temperature_2m_max,temperature_2m_min,precipitation_sum",
-            "timezone": "America/Sao_Paulo",
-        },
-        timeout=10,
-    )
-    r.raise_for_status()
-    d = r.json()["daily"]
-    return d["temperature_2m_max"][0], d["temperature_2m_min"][0], d["precipitation_sum"][0]
-
-
-def obter_clima(lat, lon, dia):
-    try:
-        return _clima_api(lat, lon, dia)
-    except Exception:
-        return None, None, None
-
 
 # ----------------------------------------------------------------------------
 # SINAN
