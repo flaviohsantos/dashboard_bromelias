@@ -542,7 +542,7 @@ if not df_am.empty:
     m2.metric("Temperatura da Água", f"{df_am['temp'].mean():.1f} °C" if df_am["temp"].notna().any() else "—")
     m3.metric("Volume Médio", f"{df_am['vol'].mean():.0f} mL" if df_am["vol"].notna().any() else "—")
 
-st.markdown("**Condições Climáticas (Open-Meteo)**")
+st.markdown("**Condições Climáticas (INMET)**")
 dias = df_v.drop_duplicates("data_visita")  # evita contar a chuva duas vezes no mesmo dia
 w1, w2, w3 = st.columns(3)
 w1.metric("Temp. Máxima (média)", f"{df_v['temp_max'].mean():.1f} °C" if df_v["temp_max"].notna().any() else "—")
