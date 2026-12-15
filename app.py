@@ -141,7 +141,14 @@ def carregar_inmet(caminho="tabela_inmet.csv"):
         })
         for col in ["temp_max", "temp_min", "chuva_mm"]:
             df[col] = pd.to_numeric(df[col].astype(str).str.replace(",", ".", regex=False), errors="coerce")
-        return df.dropna(subset=["Data"]).set_index("Data")
+        df = df.dropna(subset=["Data"])
+        # Agrupa por dia: máximo da temp_max, mínimo da temp_min, soma da chuva
+        df = df.groupby("Data").agg({
+            "temp_max": "max",
+            "temp_min": "min",
+            "chuva_mm": "sum"
+        }).reset_index()
+        return df.set_index("Data")
     except Exception as e:
         st.error(f"Erro ao ler o arquivo do INMET: {e}")
         return pd.DataFrame()
