@@ -130,6 +130,31 @@ def carregar_kobo(uid_campo, uid_visita, uid_lab, token, base_url):
         baixar_formulario(uid_lab, token, base_url),
     )
 
+# --- LEITURA DOS DADOS DO INMET ---
+@st.cache_data(ttl=86400, show_spinner=False)
+def carregar_inmet(caminho="tabela_inmet.csv"):
+    try:
+        df = pd.read_csv(caminho, sep=";", encoding="utf-8-sig", dtype=str)
+        df["Data"] = pd.to_datetime(df["Data"], format="%d/%m/%Y", errors="coerce").dt.date
+        df = df[["Data", "Temp. Max. (C)", "Temp. Min. (C)", "Chuva (mm)"]].rename(columns={
+            "Temp. Max. (C)": "temp_max", "Temp. Min. (C)": "temp_min", "Chuva (mm)": "chuva_mm"
+        })
+        for col in ["temp_max", "temp_min", "chuva_mm"]:
+            df[col] = pd.to_numeric(df[col].astype(str).str.replace(",", ".", regex=False), errors="coerce")
+        return df.dropna(subset=["Data"]).set_index("Data")
+    except Exception as e:
+        st.error(f"Erro ao ler o arquivo do INMET: {e}")
+        return pd.DataFrame()
+
+def obter_clima(lat, lon, dia):
+    df_inmet = carregar_inmet()
+    if df_inmet.empty:
+        return None, None, None
+    data_visita = pd.to_datetime(dia).date()
+    if data_visita in df_inmet.index:
+        row = df_inmet.loc[data_visita]
+        return row["temp_max"], row["temp_min"], row["chuva_mm"]
+    return None, None, None
 
 # ----------------------------------------------------------------------------
 # Clima (Open-Meteo) — falhas lançam exceção para não ficarem em cache
